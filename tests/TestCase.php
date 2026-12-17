@@ -2,7 +2,7 @@
 
 namespace FNP\ElVisitor\Tests;
 
-use FNP\ElVisitor\ElVisitorModule;
+use FNP\ElVisitor\ElVisitorServiceProvider;
 use Illuminate\Contracts\Config\Repository;
 use Orchestra\Testbench\TestCase as OrchestraTestCase;
 
@@ -10,7 +10,7 @@ abstract class TestCase extends OrchestraTestCase
 {
     protected function getPackageProviders($app): array
     {
-        return [ElVisitorModule::class];
+        return [ElVisitorServiceProvider::class];
     }
 
     protected function defineEnvironment($app): void

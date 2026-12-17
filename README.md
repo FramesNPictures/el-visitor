@@ -22,13 +22,13 @@ requests**.
 composer require framesnpictures/el-visitor
 ```
 
-The service provider `FNP\ElVisitor\ElVisitorModule` is auto-discovered — no manual registration
+The service provider `FNP\ElVisitor\ElVisitorServiceProvider` is auto-discovered — no manual registration
 is needed.
 
 To customise the plugin pipeline, the databases or the browser script, publish the config:
 
 ```bash
-php artisan vendor:publish --provider="FNP\ElVisitor\ElVisitorModule" --tag=config
+php artisan vendor:publish --provider="FNP\ElVisitor\ElVisitorServiceProvider" --tag=config
 ```
 
 This creates `config/visitor.php`.
@@ -287,6 +287,8 @@ timezone with the country they find.
 
 ### Upgrading
 
+- The service provider is now `FNP\ElVisitor\ElVisitorServiceProvider` instead of `ElVisitorModule`.
+  Auto-discovery picks it up; update it only where you have registered it yourself.
 - `app:visitor:update` is now `visitor:mmdb`. Update your deployment scripts and schedule.
 - Databases are now read from `storage/app/visitor` instead of the package's `data/` folder. Run
   `php artisan visitor:mmdb` once to download them there.

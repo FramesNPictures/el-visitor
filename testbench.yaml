@@ -1,2 +1,2 @@
 providers:
-  - FNP\ElVisitor\ElVisitorModule
+  - FNP\ElVisitor\ElVisitorServiceProvider
