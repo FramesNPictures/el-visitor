@@ -60,5 +60,13 @@ class Visitor
 
     public int $abuseReports = 0;
 
+    public ?string $browserLanguage = null;
+
+    public ?string $browserTimezone = null;
+
+    public ?bool $timezoneMismatch = null;
+
+    public array $browserData = [];
+
     public array $extra = [];
 }

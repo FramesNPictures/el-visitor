@@ -26,7 +26,7 @@ class ProvideBasicVisitorData implements VisitorPlugin
 
         // IP
         $visitor->ip = $_SERVER['REMOTE_ADDR'] ?? $visitor->ip;
-        $visitor->ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $visitor->ip;
+        $visitor->ip = $this->forwardedIp() ?? $visitor->ip;
 
         // URI
         $visitor->uri = $_SERVER['REQUEST_URI'] ?? $visitor->uri;
@@ -42,5 +42,22 @@ class ProvideBasicVisitorData implements VisitorPlugin
 
         // Store token
         Cookie::queue(config('visitor.cookie'), $visitor->visitorId, 365 * 24 * 60);
+    }
+
+    /**
+     * The header lists the client first, followed by every proxy, e.g. "client, proxy1, proxy2".
+     */
+    private function forwardedIp(): ?string
+    {
+        foreach (explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '') as $ip) {
+            // Some proxies append the port: 1.2.3.4:80 or [2001:db8::1]:80
+            $ip = preg_replace('/^(?:\[(.+)\]|([\d.]+))(?::\d+)?$/', '$1$2', trim($ip));
+
+            if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                return $ip;
+            }
+        }
+
+        return null;
     }
 }

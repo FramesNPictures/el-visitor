@@ -2,81 +2,96 @@
 
 namespace FNP\ElVisitor\Plugins\Services;
 
-use Exception;
 use FNP\ElVisitor\Interfaces\VisitorPlugin;
 use FNP\ElVisitor\Models\Visitor;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use MaxMind\Db\Reader;
+use Throwable;
 
 class DataByLocalDatabase implements VisitorPlugin
 {
     public function apply(Visitor $visitor): void
     {
-        try {
-            if ($visitor->ipVersion == 4) {
-                $this->applyDatabase($visitor, 'asn-ipv4.mmdb', function (Visitor $visitor, array $data): void {
-                    $visitor->providerId = Arr::get($data, 'autonomous_system_number', $visitor->providerId);
-                    $visitor->providerName = Arr::get($data, 'autonomous_system_organization', $visitor->providerName);
-                });
+        if ( ! filter_var($visitor->ip, FILTER_VALIDATE_IP)) {
+            return;
+        }
 
-                $this->applyDatabase($visitor, 'geolite2-city-ipv4.mmdb', function (Visitor $visitor, array $data): void {
-                    $visitor->city = Arr::get($data, 'city', $visitor->city);
-                    $visitor->country = Arr::get($data, 'country_code', $visitor->country);
-                    $visitor->region = Arr::get($data, 'state1', $visitor->region);
-                });
+        foreach (config('visitor.databases', []) as $file => $database) {
+            $ipVersion = $database['ip_version'] ?? null;
 
-                $this->applyDatabase($visitor, 'dbip-city-ipv4.mmdb', function (Visitor $visitor, array $data): void {
-                    $visitor->city = Arr::get($data, 'city', $visitor->city);
-                    $visitor->country = Arr::get($data, 'country_code', $visitor->country);
-                    $visitor->region = Arr::get($data, 'state1', $visitor->region);
-                });
+            if ($ipVersion && $ipVersion != $visitor->ipVersion) {
+                continue;
             }
 
-            if ($visitor->ipVersion == 6) {
-                $this->applyDatabase($visitor, 'asn-ipv6.mmdb', function (Visitor $visitor, array $data): void {
-                    $visitor->providerId = Arr::get($data, 'autonomous_system_number', $visitor->providerId);
-                    $visitor->providerName = Arr::get($data, 'autonomous_system_organization', $visitor->providerName);
-                });
-
-                $this->applyDatabase($visitor, 'geolite2-city-ipv6.mmdb', function (Visitor $visitor, array $data): void {
-                    $visitor->city = Arr::get($data, 'city', $visitor->city);
-                    $visitor->country = Arr::get($data, 'country_code', $visitor->country);
-                    $visitor->region = Arr::get($data, 'state1', $visitor->region);
-                });
-
-                $this->applyDatabase($visitor, 'dbip-city-ipv6.mmdb', function (Visitor $visitor, array $data): void {
-                    $visitor->city = Arr::get($data, 'city', $visitor->city);
-                    $visitor->country = Arr::get($data, 'country_code', $visitor->country);
-                    $visitor->region = Arr::get($data, 'state1', $visitor->region);
-                });
+            try {
+                $this->applyDatabase($visitor, $file, $database['fields'] ?? []);
+            } catch (Throwable $e) {
+                Log::warning('Problem reading the local IP database ' . $file, [$e->getMessage()]);
             }
+        }
 
-            if ($visitor->providerId) {
-                $visitor->organisation = 'AS' . $visitor->providerId . ' ' . $visitor->providerName;
-            }
-        } catch (Exception) {
-            // Ignore errors
+        if ($visitor->providerId) {
+            $visitor->organisation = 'AS' . $visitor->providerId . ' ' . $visitor->providerName;
         }
     }
 
-    protected function applyDatabase(Visitor $visitor, string $database, callable $apply): void
+    protected function applyDatabase(Visitor $visitor, string $file, array $fields): void
     {
-        $databasePath = __DIR__ . '/../../../data/' . $database;
+        $path = config('visitor.database_path') . '/' . $file;
 
-        if ( ! file_exists($databasePath)) {
+        if ( ! file_exists($path)) {
             return;
         }
 
-        $reader = new Reader($databasePath);
-        $data = $reader->get($visitor->ip);
+        $reader = new Reader($path);
 
-        if (is_null($data)) {
+        try {
+            $record = $reader->get($visitor->ip);
+        } finally {
             $reader->close();
+        }
+
+        if ( ! is_array($record)) {
+            return;
+        }
+
+        foreach ($fields as $property => $source) {
+            $value = $this->value($record, $source);
+
+            // Databases use empty strings for unknown values; keep what is already known
+            if ( ! is_null($value) && $value !== '') {
+                $this->set($visitor, $property, $value);
+            }
+        }
+    }
+
+    protected function value(array $record, array|string $source): mixed
+    {
+        if (is_string($source)) {
+            return Arr::get($record, $source);
+        }
+
+        $values = array_map(fn (string $path) => Arr::get($record, $path), $source);
+
+        return in_array(null, $values, true) || in_array('', $values, true)
+            ? null
+            : implode(',', $values);
+    }
+
+    protected function set(Visitor $visitor, string $property, mixed $value): void
+    {
+        if (str_starts_with($property, 'extra.')) {
+            Arr::set($visitor->extra, substr($property, 6), $value);
 
             return;
         }
 
-        $apply($visitor, $data);
-        $reader->close();
+        if ( ! property_exists($visitor, $property)) {
+            throw new InvalidArgumentException("Unknown visitor property \"{$property}\" in the field mapping");
+        }
+
+        $visitor->{$property} = $value;
     }
 }

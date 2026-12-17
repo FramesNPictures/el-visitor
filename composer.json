@@ -23,7 +23,12 @@
   },
   "scripts": {
     "test": "pest",
-    "lint": "pint"
+    "lint": "pint",
+    "update-databases": [
+      "Composer\\Config::disableProcessTimeout",
+      "@putenv LARAVEL_STORAGE_PATH=storage",
+      "@php vendor/bin/testbench visitor:mmdb"
+    ]
   },
   "autoload": {
     "psr-4": {
