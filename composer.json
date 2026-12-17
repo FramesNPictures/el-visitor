@@ -12,8 +12,8 @@
     "orchestra/testbench": "^10 || ^11",
     "guzzlehttp/guzzle": "^7.9 || ^8.0",
     "laravel/pint": "^1.30",
-    "pestphp/pest": "^5.0",
-    "pestphp/pest-plugin-laravel": "^5.0"
+    "pestphp/pest": "^3.8 || ^4.4 || ^5.0",
+    "pestphp/pest-plugin-laravel": "^3.2 || ^4.1 || ^5.0"
   },
   "config": {
     "allow-plugins": {
