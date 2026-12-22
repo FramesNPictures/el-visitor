@@ -57,3 +57,24 @@ it('renders nothing without a session', function (): void {
 
     expect(Blade::render('@visitor'))->toBe('');
 });
+
+it('offers the collector on its own, without a session', function (): void {
+    app()->instance('request', Request::create('/'));
+
+    $script = app(BrowserScript::class);
+
+    expect($script->collector())->toStartWith('//')
+        ->toContain('return function collect()', 'timeZone', 'WEBGL_debug_renderer_info')
+        ->not->toContain('__EL_VISITOR', 'X-Visitor-Token')
+        ->and($script->collector('basic'))->toContain('timeZone')
+        ->not->toContain('WEBGL_debug_renderer_info');
+});
+
+it('refuses an unknown collector version', function (): void {
+    app(BrowserScript::class)->collector('tiny');
+})->throws(InvalidArgumentException::class);
+
+it('offers the stay tracker', function (): void {
+    expect(app(BrowserScript::class)->stayTracker())
+        ->toContain('return function trackStay(options)', 'visibilitychange', 'pagehide');
+});
