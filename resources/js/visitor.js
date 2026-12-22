@@ -1,4 +1,4 @@
-(function (config) {
+(function (config, collect) {
     'use strict';
 
     // Each version has its own interval, so the full one can follow the basic one at once
@@ -26,24 +26,6 @@
         try {
             localStorage.removeItem(STORAGE_KEY);
         } catch (e) {}
-    }
-
-    // Functions returning an object, or a promise of one, to be merged into the data sent
-    var sections = [];
-
-    /* __EL_VISITOR_SECTIONS__ */
-
-    function collect() {
-        return Promise.all(sections.map(function (read) {
-            // One unsupported API must not cost us the rest
-            return new Promise(function (resolve) {
-                resolve(read());
-            }).catch(function () {
-                return {};
-            });
-        })).then(function (results) {
-            return Object.assign.apply(null, [{}].concat(results));
-        });
     }
 
     function announce(data) {
@@ -95,4 +77,4 @@
     } else {
         window.addEventListener('load', run);
     }
-})(__EL_VISITOR_CONFIG__);
+})(__EL_VISITOR_CONFIG__, __EL_VISITOR_COLLECTOR__);

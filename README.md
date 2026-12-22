@@ -207,6 +207,40 @@ document.addEventListener('visitor:collected', function (event) {
 });
 ```
 
+### Sending the data elsewhere
+
+`@visitor` keeps the data in the session, once per interval. To send it somewhere else instead, e.g.
+with each page view to your own endpoint, or from pages without a session, use the parts of the
+script on their own. Both are JavaScript expressions to put in your own script:
+
+```blade
+<script>
+    const collect = {!! app(\FNP\ElVisitor\Services\BrowserScript::class)->collector() !!};
+    const trackStay = {!! app(\FNP\ElVisitor\Services\BrowserScript::class)->stayTracker() !!};
+
+    trackStay({
+        delay: 2000,
+        shown: seconds => collect().then(data => navigator.sendBeacon('/my-endpoint', JSON.stringify({ seconds, data }))),
+        hidden: seconds => navigator.sendBeacon('/my-endpoint', JSON.stringify({ seconds })),
+    });
+</script>
+```
+
+| Expression | Gives |
+|---|---|
+| `collector('full')` / `collector('basic')` | `collect()`, returning a promise of the same data as `@visitor` or `@visitor('basic')` |
+| `stayTracker()` | `trackStay(options)`, measuring how long the page is visible |
+
+`trackStay` counts only the time the page is visible, not a background tab or a minimised window.
+It calls `shown` once the page has been visible for `delay` milliseconds (2000 by default), and
+`hidden` each time it is hidden after that, including when the visitor leaves. Both receive the
+seconds visible so far. As `hidden` may be the last moment the page runs, send from it with
+`navigator.sendBeacon`. It returns `{ seconds }`, a function giving the seconds visible so far.
+
+Neither needs a session, a token or the endpoint. If they are all you use, you can set
+`browser.enabled` to `false` to remove the endpoint. The data is the same as in
+[Collected data](#collected-data), so the same caution applies: clients can forge it.
+
 ### Settings
 
 The `browser` section of the config controls the feature:
